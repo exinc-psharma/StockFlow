@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockFlow — Sign In</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('stockflow-theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  </head>
+  <body data-page="auth">
+    <button
+      type="button"
+      id="auth-theme-toggle-btn"
+      class="theme-toggle-btn auth-theme-toggle"
+      data-theme-toggle
+      aria-label="Toggle dark mode"
+      title="Toggle dark mode"
+    >
+      <i data-lucide="moon"></i>
+    </button>
+    <main class="auth-page">
+      <!-- Left Branding Panel -->
+      <section class="auth-brand-panel" aria-label="About StockFlow">
+        <div class="brand-mark">
+          <div class="brand-icon" aria-hidden="true">
+            <i data-lucide="boxes"></i>
+          </div>
+          <div>
+            <div class="brand-name">StockFlow</div>
+            <div class="brand-tagline">Inventory Management</div>
+          </div>
+        </div>
+
+        <div class="auth-hero">
+          <h1>Keep every shelf stocked and every report ready.</h1>
+          <p>
+            Replace manual paper registers with real-time stock tracking, automated
+            low-stock alerts, and instant valuation analytics powered by Supabase.
+          </p>
+
+          <ul class="auth-features">
+            <li>
+              <span class="auth-feature-icon" aria-hidden="true">
+                <i data-lucide="shield-check"></i>
+              </span>
+              <span>Atomic stock-in and stock-out updates with full audit history</span>
+            </li>
+            <li>
+              <span class="auth-feature-icon" aria-hidden="true">
+                <i data-lucide="bar-chart-3"></i>
+              </span>
+              <span>Live analytics console with top sellers and stock movement charts</span>
+            </li>
+            <li>
+              <span class="auth-feature-icon" aria-hidden="true">
+                <i data-lucide="file-spreadsheet"></i>
+              </span>
+              <span>One-click CSV export for low-stock and stock valuation reports</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="auth-brand-footer">
+          Shared shop inventory &bull; Secured with Supabase Auth &amp; PostgreSQL RLS
+        </div>
+      </section>
+
+      <!-- Right Login / Registration Panel -->
+      <section class="auth-form-panel">
+        <div class="auth-card">
+          <div class="brand-mark auth-card-mobile-brand">
+            <div class="brand-icon" aria-hidden="true">
+              <i data-lucide="boxes"></i>
+            </div>
+            <div>
+              <div class="brand-name">StockFlow</div>
+              <div class="brand-tagline">Inventory Management</div>
+            </div>
+          </div>
+
+          <div class="auth-card-header">
+            <h2 id="auth-heading">Welcome back</h2>
+            <p id="auth-subheading">Sign in with your username to manage shop inventory.</p>
+          </div>
+
+          <!-- Configuration notice when placeholders are still in js/supabase.js -->
+          <div id="config-warning" class="alert alert-warning hidden" style="margin-top: 16px;">
+            <i data-lucide="settings"></i>
+            <span>
+              <strong>Setup required:</strong> Add your Supabase Project URL and Anon Key in
+              <code>js/supabase.js</code> and run <code>database/setup.sql</code>.
+            </span>
+          </div>
+
+          <!-- Tabs -->
+          <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              id="tab-login"
+              class="auth-tab active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="login-form"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              id="tab-register"
+              class="auth-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="register-form"
+            >
+              Register
+            </button>
+          </div>
+
+          <!-- Error / status feedback -->
+          <div id="auth-alert" class="alert hidden" role="alert" style="margin-bottom: 16px;"></div>
+
+          <!-- Login Form -->
+          <form id="login-form" class="auth-form" novalidate>
+            <div class="form-group">
+              <label for="login-username" class="form-label">Username</label>
+              <input
+                type="text"
+                id="login-username"
+                name="username"
+                class="form-control"
+                placeholder="e.g. shop_admin"
+                autocomplete="username"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="login-password" class="form-label">Password</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  class="form-control"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-action-btn"
+                  data-toggle-password="login-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <i data-lucide="eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" id="login-submit" class="btn btn-primary btn-block">
+              <i data-lucide="log-in"></i>
+              <span>Sign In</span>
+            </button>
+          </form>
+
+          <!-- Registration Form -->
+          <form id="register-form" class="auth-form hidden" novalidate>
+            <div class="form-group">
+              <label for="register-username" class="form-label">Username</label>
+              <input
+                type="text"
+                id="register-username"
+                name="username"
+                class="form-control"
+                placeholder="3–24 chars (letters, numbers, ., _, -)"
+                autocomplete="username"
+                required
+              />
+              <span class="form-hint">Usernames are unique and case-insensitive.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="register-password" class="form-label">Password</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="register-password"
+                  name="password"
+                  class="form-control"
+                  placeholder="Minimum 6 characters"
+                  autocomplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-action-btn"
+                  data-toggle-password="register-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <i data-lucide="eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="register-confirm-password" class="form-label">Confirm Password</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="register-confirm-password"
+                  name="confirmPassword"
+                  class="form-control"
+                  placeholder="Re-enter your password"
+                  autocomplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-action-btn"
+                  data-toggle-password="register-confirm-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <i data-lucide="eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" id="register-submit" class="btn btn-primary btn-block">
+              <i data-lucide="user-plus"></i>
+              <span>Create Account</span>
+            </button>
+          </form>
+
+          <p class="auth-footnote">
+            New registrations start as <strong>Pending</strong> until approved by the store
+            owner. Approved staff share the same shop inventory. Usernames are mapped
+            internally to deterministic Supabase Auth accounts without email verification,
+            so self-service email password reset is not available.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="js/auth.js"></script>
+  </body>
+</html>

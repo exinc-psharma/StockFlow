@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockFlow — Inventory Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('stockflow-theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+  </head>
+  <body data-page="dashboard">
+    <!-- Initial Auth Check Loader -->
+    <div id="page-loader" class="page-loader" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading StockFlow...</span>
+    </div>
+
+    <!-- Pending Account Approval Screen (shown when role === 'pending') -->
+    <div id="pending-approval-screen" class="pending-screen hidden" role="main">
+      <button
+        type="button"
+        class="theme-toggle-btn auth-theme-toggle"
+        data-theme-toggle
+        aria-label="Toggle dark mode"
+        title="Toggle dark mode"
+      >
+        <i data-lucide="moon"></i>
+      </button>
+
+      <div class="pending-card">
+        <div class="pending-icon" aria-hidden="true">
+          <i data-lucide="shield-alert"></i>
+        </div>
+        <h1>Account Approval Pending</h1>
+        <p id="pending-screen-message">
+          Your account has been created, but it is currently waiting for approval from the
+          store owner before you can access inventory data.
+        </p>
+
+        <div class="pending-account-box">
+          <span style="color: var(--text-muted);">Signed in as</span>
+          <strong id="pending-username">—</strong>
+          <span id="pending-status-badge" class="badge badge-pending">
+            <span class="badge-dot"></span>
+            Pending Approval
+          </span>
+        </div>
+
+        <div id="pending-screen-alert" class="alert alert-danger hidden" role="alert" style="text-align: left;"></div>
+
+        <div class="pending-actions">
+          <button type="button" id="pending-check-status-btn" class="btn btn-primary btn-block">
+            <i data-lucide="refresh-cw"></i>
+            <span>Check Approval Status</span>
+          </button>
+          <button type="button" id="pending-logout-btn" class="btn btn-secondary btn-block">
+            <i data-lucide="log-out"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="app-shell" class="app-shell hidden">
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+      <!-- Dark Navy Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+        <div class="sidebar-header">
+          <div class="brand-mark">
+            <div class="brand-icon" aria-hidden="true">
+              <i data-lucide="boxes"></i>
+            </div>
+            <div>
+              <div class="brand-name">StockFlow</div>
+              <div class="brand-tagline">Shop Inventory</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="sidebar-close-btn"
+            class="btn-icon sidebar-close-btn"
+            aria-label="Close navigation menu"
+          >
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section-label">Workspace</div>
+
+          <button type="button" class="nav-item active" data-view="overview">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Overview</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="products">
+            <i data-lucide="package"></i>
+            <span>Products</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="stock">
+            <i data-lucide="arrow-left-right"></i>
+            <span>Stock Management</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="transactions">
+            <i data-lucide="history"></i>
+            <span>Transactions</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="reports">
+            <i data-lucide="file-spreadsheet"></i>
+            <span>Reports</span>
+            <span id="sidebar-low-stock-badge" class="nav-badge hidden" title="Low & out-of-stock items">0</span>
+          </button>
+
+          <button type="button" id="nav-employees" class="nav-item hidden" data-view="employees" data-owner-only>
+            <i data-lucide="users"></i>
+            <span>Employees</span>
+            <span id="sidebar-pending-users-badge" class="nav-badge warning hidden" title="Pending approval requests">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-user">
+            <div id="user-avatar" class="user-avatar" aria-hidden="true">U</div>
+            <div class="user-meta">
+              <div id="current-username" class="user-name">User</div>
+              <div id="user-role-label" class="user-role">—</div>
+            </div>
+          </div>
+
+          <button type="button" id="logout-btn" class="nav-item logout">
+            <i data-lucide="log-out"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Area -->
+      <div class="main-area">
+        <!-- Sticky Topbar -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              type="button"
+              id="menu-toggle-btn"
+              class="btn-icon menu-toggle"
+              aria-label="Open navigation menu"
+            >
+              <i data-lucide="menu"></i>
+            </button>
+            <h1 id="page-title" class="page-title">Overview</h1>
+          </div>
+
+          <div class="topbar-right">
+            <div class="last-updated" title="Last data sync from Supabase">
+              <i data-lucide="clock"></i>
+              <span class="last-updated-text">Updated:</span>
+              <span id="last-updated-value" class="tabular">—</span>
+            </div>
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              class="theme-toggle-btn"
+              data-theme-toggle
+              aria-label="Toggle dark mode"
+              title="Toggle dark mode"
+            >
+              <i data-lucide="moon"></i>
+            </button>
+            <div
+              id="realtime-status"
+              class="live-indicator connecting"
+              role="status"
+              aria-live="polite"
+              title="Realtime sync status: Connecting"
+            >
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="realtime-status-text">Connecting</span>
+            </div>
+            <button
+              type="button"
+              id="refresh-data-btn"
+              class="btn btn-secondary btn-sm"
+              title="Refresh data from database"
+            >
+              <i data-lucide="refresh-cw"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic Views Container -->
+        <main class="content-container">
+          <!-- ============================================================
+               VIEW 1: OVERVIEW & ANALYTICS CONSOLE
+               ============================================================ -->
+          <section id="view-overview" class="view-section active" aria-labelledby="page-title">
+            <!-- KPI Cards -->
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <div>
+                  <div class="kpi-label">Total Products</div>
+                  <div id="kpi-total-products" class="kpi-value tabular">0</div>
+                  <div class="kpi-meta">Active catalog SKUs</div>
+                </div>
+                <div class="kpi-icon indigo" aria-hidden="true">
+                  <i data-lucide="package"></i>
+                </div>
+              </article>
+
+              <article class="kpi-card">
+                <div>
+                  <div class="kpi-label">Total Stock Units</div>
+                  <div id="kpi-total-units" class="kpi-value tabular">0</div>
+                  <div id="kpi-categories-meta" class="kpi-meta">Across 0 categories</div>
+                </div>
+                <div class="kpi-icon blue" aria-hidden="true">
+                  <i data-lucide="layers"></i>
+                </div>
+              </article>
+
+              <article class="kpi-card">
+                <div>
+                  <div class="kpi-label">Total Stock Value</div>
+                  <div id="kpi-stock-value" class="kpi-value tabular">₹0.00</div>
+                  <div class="kpi-meta">At current unit cost</div>
+                </div>
+                <div class="kpi-icon green" aria-hidden="true">
+                  <i data-lucide="indian-rupee"></i>
+                </div>
+              </article>
+
+              <article class="kpi-card" id="kpi-low-stock-card">
+                <div>
+                  <div class="kpi-label">Low Stock Items</div>
+                  <div id="kpi-low-stock" class="kpi-value tabular">0</div>
+                  <div id="kpi-out-of-stock-meta" class="kpi-meta">0 out of stock</div>
+                </div>
+                <div class="kpi-icon red" aria-hidden="true">
+                  <i data-lucide="alert-triangle"></i>
+                </div>
+              </article>
+            </div>
+
+            <!-- Charts Row 1 -->
+            <div class="charts-grid-top">
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">
+                      <i data-lucide="trophy"></i>
+                      <span>Top 5 Selling Products</span>
+                    </h2>
+                    <div class="card-subtitle">Total units sold (Stock Out &bull; Reason: Sale)</div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="chart-container">
+                    <canvas id="chart-top-selling" aria-label="Top 5 selling products bar chart"></canvas>
+                    <div id="empty-chart-top-selling" class="chart-empty hidden">
+                      <i data-lucide="bar-chart-3"></i>
+                      <span>No sales transactions recorded yet.</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">
+                      <i data-lucide="pie-chart"></i>
+                      <span>Stock by Category</span>
+                    </h2>
+                    <div class="card-subtitle">Current available units grouped by category</div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="chart-container">
+                    <canvas id="chart-category-dist" aria-label="Stock distribution by category doughnut chart"></canvas>
+                    <div id="empty-chart-category" class="chart-empty hidden">
+                      <i data-lucide="pie-chart"></i>
+                      <span>No active stock available to display.</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Charts Row 2 (Stock Movement) -->
+            <article class="card chart-card-wide">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">
+                    <i data-lucide="activity"></i>
+                    <span>Stock In vs Stock Out</span>
+                  </h2>
+                  <div id="movement-subtitle" class="card-subtitle">Daily unit movement over the last 30 days</div>
+                </div>
+                <div class="segmented-control" role="group" aria-label="Stock movement timeframe">
+                  <button type="button" data-movement-days="7">7 Days</button>
+                  <button type="button" class="active" data-movement-days="30">30 Days</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-container chart-container-tall">
+                  <canvas id="chart-stock-movement" aria-label="Stock in versus stock out chart"></canvas>
+                  <div id="empty-chart-movement" class="chart-empty hidden">
+                    <i data-lucide="activity"></i>
+                    <span>No stock movement recorded in this period.</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Lower Tables: Low Stock Alerts & Recent Transactions -->
+            <div class="overview-tables-grid">
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">
+                      <i data-lucide="alert-circle"></i>
+                      <span>Low-Stock Alerts</span>
+                    </h2>
+                    <div class="card-subtitle">Products at or below reorder threshold</div>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" data-goto-view="reports">
+                    View Report
+                  </button>
+                </div>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th class="text-right">Qty / Min</th>
+                        <th>Status</th>
+                        <th class="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="overview-low-stock-body"></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">
+                      <i data-lucide="clock-3"></i>
+                      <span>Recent Transactions</span>
+                    </h2>
+                    <div class="card-subtitle">Latest 8 inventory movements</div>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" data-goto-view="transactions">
+                    View All
+                  </button>
+                </div>
+                <div class="table-wrapper">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Type</th>
+                        <th class="text-right">Qty</th>
+                        <th>Reason</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody id="overview-recent-tx-body"></tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               VIEW 2: PRODUCT MANAGEMENT
+               ============================================================ -->
+          <section id="view-products" class="view-section" aria-label="Product Management">
+            <div class="section-header">
+              <div>
+                <h2>Products Catalog</h2>
+                <p id="products-section-subtitle">Add, edit, search, archive, and restore shop products. Use Stock Management to change quantities.</p>
+              </div>
+              <div class="section-actions">
+                <button type="button" id="add-product-btn" class="btn btn-primary" data-owner-only>
+                  <i data-lucide="plus"></i>
+                  <span>Add Product</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="product-view-tabs" class="product-view-tabs" role="tablist" aria-label="Product list view" data-owner-only>
+              <button
+                type="button"
+                id="tab-products-active"
+                class="product-view-tab active"
+                role="tab"
+                aria-selected="true"
+                data-product-view="active"
+              >
+                <i data-lucide="package"></i>
+                <span>Active Products</span>
+                <span id="active-products-count" class="tab-count tabular">0</span>
+              </button>
+              <button
+                type="button"
+                id="tab-products-archived"
+                class="product-view-tab"
+                role="tab"
+                aria-selected="false"
+                data-product-view="archived"
+              >
+                <i data-lucide="archive"></i>
+                <span>Archived Products</span>
+                <span id="archived-products-count" class="tab-count tabular">0</span>
+              </button>
+            </div>
+
+            <div class="card">
+              <div class="toolbar">
+                <div class="search-box">
+                  <i data-lucide="search"></i>
+                  <input
+                    type="search"
+                    id="product-search"
+                    class="form-control"
+                    placeholder="Search by name or SKU..."
+                    aria-label="Search products by name or SKU"
+                  />
+                </div>
+
+                <select id="product-category-filter" class="form-control filter-select" aria-label="Filter by category">
+                  <option value="">All Categories</option>
+                </select>
+
+                <select id="product-status-filter" class="form-control filter-select" aria-label="Filter by stock status">
+                  <option value="">All Statuses</option>
+                  <option value="in">In Stock</option>
+                  <option value="low">Low Stock</option>
+                  <option value="out">Out of Stock</option>
+                </select>
+
+                <button type="button" id="product-clear-filters" class="btn btn-ghost btn-sm">
+                  Reset
+                </button>
+
+                <div id="product-count-label" class="toolbar-meta tabular">0 products</div>
+              </div>
+
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Product Name</th>
+                      <th>Category</th>
+                      <th class="text-right">Unit Cost</th>
+                      <th class="text-right">Available</th>
+                      <th class="text-right">Stock Value</th>
+                      <th>Status</th>
+                      <th class="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="products-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               VIEW 3: STOCK MANAGEMENT
+               ============================================================ -->
+          <section id="view-stock" class="view-section" aria-label="Stock Management">
+            <div class="section-header">
+              <div>
+                <h2>Stock Management</h2>
+                <p>Record Stock In and Stock Out movements atomically via the database transaction ledger.</p>
+              </div>
+            </div>
+
+            <div class="stock-layout">
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">
+                      <i data-lucide="arrow-left-right"></i>
+                      <span>Record Stock Movement</span>
+                    </h3>
+                    <div class="card-subtitle">All updates are validated and locked on PostgreSQL</div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <form id="stock-form" class="auth-form" novalidate>
+                    <div id="stock-form-alert" class="alert hidden" role="alert"></div>
+
+                    <div class="form-group">
+                      <label for="stock-product-select" class="form-label">
+                        Product <span class="required">*</span>
+                      </label>
+                      <select id="stock-product-select" class="form-control" required>
+                        <option value="">Select a product...</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <span class="form-label">Transaction Type <span class="required">*</span></span>
+                      <div class="type-selector">
+                        <div class="type-option">
+                          <input type="radio" id="tx-type-in" name="stock-type" value="IN" checked />
+                          <label for="tx-type-in">
+                            <i data-lucide="arrow-down-circle"></i>
+                            <span>Stock In</span>
+                          </label>
+                        </div>
+                        <div class="type-option">
+                          <input type="radio" id="tx-type-out" name="stock-type" value="OUT" />
+                          <label for="tx-type-out">
+                            <i data-lucide="arrow-up-circle"></i>
+                            <span>Stock Out</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="form-grid">
+                      <div class="form-group">
+                        <label for="stock-quantity-input" class="form-label">
+                          Quantity <span class="required">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          id="stock-quantity-input"
+                          class="form-control tabular"
+                          min="1"
+                          step="1"
+                          placeholder="e.g. 10"
+                          required
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="stock-reason-select" class="form-label">
+                          Reason <span class="required">*</span>
+                        </label>
+                        <select id="stock-reason-select" class="form-control" required></select>
+                      </div>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="stock-notes-input" class="form-label">Notes (Optional)</label>
+                      <textarea
+                        id="stock-notes-input"
+                        class="form-control"
+                        maxlength="500"
+                        placeholder="Supplier invoice number, bill reference, or audit note..."
+                      ></textarea>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                      <button type="button" id="stock-reset-btn" class="btn btn-secondary">
+                        Clear
+                      </button>
+                      <button type="submit" id="stock-submit-btn" class="btn btn-primary">
+                        <i data-lucide="check"></i>
+                        <span>Record Transaction</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </article>
+
+              <!-- Live Stock Impact Preview -->
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">
+                      <i data-lucide="eye"></i>
+                      <span>Stock Impact Preview</span>
+                    </h3>
+                    <div class="card-subtitle">Expected stock level after submission</div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="stock-preview-empty" class="preview-placeholder">
+                    <i data-lucide="package-search"></i>
+                    <p>Select a product to preview current stock and expected balance after the movement.</p>
+                  </div>
+
+                  <div id="stock-preview-content" class="stock-preview-box hidden">
+                    <div class="preview-row">
+                      <span class="label">Product</span>
+                      <span id="preview-product-name" class="value" style="text-align: right;">—</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="label">SKU</span>
+                      <span id="preview-product-sku" class="sku-code">—</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="label">Unit Cost</span>
+                      <span id="preview-unit-price" class="value tabular">₹0.00</span>
+                    </div>
+                    <div class="preview-row divider">
+                      <span class="label">Current Available Stock</span>
+                      <span id="preview-current-qty" class="value tabular">0</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="label">Minimum Threshold</span>
+                      <span id="preview-min-stock" class="value tabular">0</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="label">Planned Change</span>
+                      <span id="preview-delta" class="value tabular">0</span>
+                    </div>
+                    <div class="preview-row divider total">
+                      <span class="label">Expected Stock After</span>
+                      <span id="preview-after-qty" class="value tabular">0</span>
+                    </div>
+                    <div class="preview-row">
+                      <span class="label">Resulting Status</span>
+                      <span id="preview-status-badge"></span>
+                    </div>
+                    <div id="preview-warning" class="alert alert-danger hidden" role="alert">
+                      <i data-lucide="alert-circle"></i>
+                      <span id="preview-warning-text"></span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               VIEW 4: TRANSACTION HISTORY
+               ============================================================ -->
+          <section id="view-transactions" class="view-section" aria-label="Transaction History">
+            <div class="section-header">
+              <div>
+                <h2>Transaction History</h2>
+                <p>Immutable audit ledger of all Stock In and Stock Out operations, newest first.</p>
+              </div>
+              <div class="section-actions">
+                <button type="button" id="tx-export-csv-btn" class="btn btn-secondary">
+                  <i data-lucide="download"></i>
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="toolbar">
+                <select id="tx-product-filter" class="form-control filter-select" aria-label="Filter by product">
+                  <option value="">All Products</option>
+                </select>
+
+                <select id="tx-type-filter" class="form-control filter-select" aria-label="Filter by transaction type">
+                  <option value="">All Types</option>
+                  <option value="IN">Stock In</option>
+                  <option value="OUT">Stock Out</option>
+                </select>
+
+                <select id="tx-reason-filter" class="form-control filter-select" aria-label="Filter by reason">
+                  <option value="">All Reasons</option>
+                  <option value="Sale">Sale</option>
+                  <option value="Restock">Restock</option>
+                  <option value="Damaged">Damaged</option>
+                  <option value="Return">Return</option>
+                  <option value="Adjustment">Adjustment</option>
+                  <option value="Other">Other</option>
+                </select>
+
+                <input
+                  type="date"
+                  id="tx-date-from"
+                  class="form-control filter-date"
+                  aria-label="Filter start date"
+                  title="From date"
+                />
+
+                <input
+                  type="date"
+                  id="tx-date-to"
+                  class="form-control filter-date"
+                  aria-label="Filter end date"
+                  title="To date"
+                />
+
+                <button type="button" id="tx-clear-filters" class="btn btn-ghost btn-sm">
+                  Reset
+                </button>
+
+                <div id="tx-count-label" class="toolbar-meta tabular">0 transactions</div>
+              </div>
+
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date &amp; Time</th>
+                      <th>Product</th>
+                      <th>Type</th>
+                      <th class="text-right">Quantity</th>
+                      <th>Reason</th>
+                      <th>Performed By</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="transactions-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               VIEW 5: REPORTS
+               ============================================================ -->
+          <section id="view-reports" class="view-section" aria-label="Inventory Reports">
+            <div class="print-only-header">
+              <h1 id="print-report-title">StockFlow Report</h1>
+              <p id="print-report-meta">Generated on —</p>
+            </div>
+
+            <div class="section-header">
+              <div>
+                <h2>Inventory Reports</h2>
+                <p>Generate reorder lists and stock valuation summaries with CSV export and print support.</p>
+              </div>
+              <div class="section-actions">
+                <button type="button" id="report-print-btn" class="btn btn-secondary">
+                  <i data-lucide="printer"></i>
+                  <span>Print Report</span>
+                </button>
+                <button type="button" id="report-export-btn" class="btn btn-primary">
+                  <i data-lucide="download"></i>
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="report-tabs" role="tablist" aria-label="Report type">
+              <button
+                type="button"
+                id="tab-report-low-stock"
+                class="report-tab active"
+                role="tab"
+                aria-selected="true"
+                data-report-tab="low-stock"
+              >
+                <i data-lucide="alert-triangle"></i>
+                <span>Low-Stock Report</span>
+              </button>
+              <button
+                type="button"
+                id="tab-report-stock-value"
+                class="report-tab"
+                role="tab"
+                aria-selected="false"
+                data-report-tab="stock-value"
+              >
+                <i data-lucide="indian-rupee"></i>
+                <span>Stock Value Report</span>
+              </button>
+            </div>
+
+            <!-- Low-Stock Report Panel -->
+            <article id="report-panel-low-stock" class="card">
+              <div class="report-summary-strip">
+                <div>
+                  <div class="report-metric-label">Items Requiring Attention</div>
+                  <div id="rpt-low-total" class="report-metric-value tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Out of Stock</div>
+                  <div id="rpt-low-out" class="report-metric-value danger tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Low Stock (&le; Threshold)</div>
+                  <div id="rpt-low-warning" class="report-metric-value tabular">0</div>
+                </div>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Product Name</th>
+                      <th>Category</th>
+                      <th class="text-right">Current Qty</th>
+                      <th class="text-right">Min Threshold</th>
+                      <th>Stock Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="report-low-stock-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Stock Value Report Panel -->
+            <article id="report-panel-stock-value" class="card hidden">
+              <div class="report-summary-strip">
+                <div>
+                  <div class="report-metric-label">Active Products</div>
+                  <div id="rpt-val-products" class="report-metric-value tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Total Stock Units</div>
+                  <div id="rpt-val-units" class="report-metric-value tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Grand Total Value</div>
+                  <div id="rpt-val-total" class="report-metric-value success tabular">₹0.00</div>
+                </div>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Product Name</th>
+                      <th>Category</th>
+                      <th class="text-right">Unit Cost</th>
+                      <th class="text-right">Current Qty</th>
+                      <th class="text-right">Total Stock Value</th>
+                    </tr>
+                  </thead>
+                  <tbody id="report-stock-value-body"></tbody>
+                  <tfoot id="report-stock-value-foot"></tfoot>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- ============================================================
+               VIEW 6: EMPLOYEE MANAGEMENT (OWNER ONLY)
+               ============================================================ -->
+          <section id="view-employees" class="view-section" aria-label="Employee Management" data-owner-only>
+            <div class="section-header">
+              <div>
+                <h2>Employee Management</h2>
+                <p>Approve pending staff registrations or revoke employee access to the shared inventory.</p>
+              </div>
+            </div>
+
+            <article class="card">
+              <div class="report-summary-strip">
+                <div>
+                  <div class="report-metric-label">Pending Approval</div>
+                  <div id="emp-count-pending" class="report-metric-value tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Approved Employees</div>
+                  <div id="emp-count-employee" class="report-metric-value success tabular">0</div>
+                </div>
+                <div>
+                  <div class="report-metric-label">Owners</div>
+                  <div id="emp-count-owner" class="report-metric-value tabular">0</div>
+                </div>
+              </div>
+
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Role</th>
+                      <th>Registered On</th>
+                      <th>Approved On</th>
+                      <th class="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employees-table-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL: ADD / EDIT PRODUCT
+         ============================================================ -->
+    <div id="product-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="product-modal-title" class="modal-title">Add Product</h3>
+          <button type="button" class="btn-icon" data-close-modal="product-modal" aria-label="Close modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <form id="product-form" novalidate>
+          <div class="modal-body">
+            <div id="product-form-alert" class="alert alert-danger hidden" role="alert" style="margin-bottom: 16px;"></div>
+
+            <input type="hidden" id="product-id-input" />
+
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label for="product-name-input" class="form-label">
+                  Product Name <span class="required">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="product-name-input"
+                  class="form-control"
+                  maxlength="120"
+                  placeholder="e.g. India Gate Basmati Rice (5 kg)"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="product-sku-input" class="form-label">
+                  SKU <span class="required">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="product-sku-input"
+                  class="form-control"
+                  maxlength="40"
+                  placeholder="e.g. GRC-005"
+                  style="text-transform: uppercase;"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="product-category-input" class="form-label">
+                  Category <span class="required">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="product-category-input"
+                  class="form-control"
+                  list="category-suggestions"
+                  maxlength="60"
+                  placeholder="e.g. Groceries"
+                  required
+                />
+                <datalist id="category-suggestions"></datalist>
+              </div>
+
+              <div class="form-group">
+                <label for="product-price-input" class="form-label">
+                  Unit Cost (₹) <span class="required">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="product-price-input"
+                  class="form-control tabular"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="product-min-stock-input" class="form-label">
+                  Min Stock Threshold <span class="required">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="product-min-stock-input"
+                  class="form-control tabular"
+                  min="0"
+                  step="1"
+                  placeholder="e.g. 10"
+                  required
+                />
+              </div>
+
+              <!-- Shown only when adding a new product -->
+              <div id="product-initial-qty-group" class="form-group span-2">
+                <label for="product-initial-qty-input" class="form-label">
+                  Initial Stock Quantity
+                </label>
+                <input
+                  type="number"
+                  id="product-initial-qty-input"
+                  class="form-control tabular"
+                  min="0"
+                  step="1"
+                  value="0"
+                />
+                <span class="form-hint">
+                  If greater than 0, recorded automatically as an opening <strong>Restock</strong> transaction.
+                </span>
+              </div>
+
+              <!-- Shown only when editing an existing product -->
+              <div id="product-current-qty-group" class="form-group span-2 hidden">
+                <label for="product-current-qty-display" class="form-label">Current Stock Quantity</label>
+                <input
+                  type="text"
+                  id="product-current-qty-display"
+                  class="form-control tabular"
+                  readonly
+                />
+                <span class="form-hint">
+                  Direct quantity edits are disabled. Use <strong>Stock Management</strong> to record stock movements.
+                </span>
+              </div>
+
+              <div class="form-group span-2">
+                <label for="product-description-input" class="form-label">Description (Optional)</label>
+                <textarea
+                  id="product-description-input"
+                  class="form-control"
+                  maxlength="500"
+                  placeholder="Pack size, brand notes, or shelf location..."
+                ></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-modal="product-modal">
+              Cancel
+            </button>
+            <button type="submit" id="product-submit-btn" class="btn btn-primary">
+              Save Product
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL: DELETE CONFIRMATION
+         ============================================================ -->
+    <div id="delete-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h3 id="delete-modal-title" class="modal-title">Deactivate Product</h3>
+          <button type="button" class="btn-icon" data-close-modal="delete-modal" aria-label="Close modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="delete-modal-message" style="color: var(--text-secondary); font-size: 14px;">
+            Are you sure you want to remove this product from the active catalog?
+          </p>
+          <p class="form-hint" style="margin-top: 10px;">
+            This performs a soft delete (<code>is_active = false</code>) so all past stock
+            transactions remain intact. You can restore the product anytime from the
+            <strong>Archived Products</strong> tab.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="delete-modal">
+            Cancel
+          </button>
+          <button type="button" id="confirm-delete-btn" class="btn btn-danger">
+            Deactivate
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL: MANUAL LOW-STOCK EMAIL ALERT CONFIRMATION
+         ============================================================ -->
+    <div id="email-alert-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="email-alert-modal-title">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h3 id="email-alert-modal-title" class="modal-title">Send Low-Stock Alert</h3>
+          <button type="button" class="btn-icon" data-close-modal="email-alert-modal" aria-label="Close modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="email-alert-modal-message" style="color: var(--text-secondary); font-size: 14px;">
+            Send a low-stock email notification for this product?
+          </p>
+          <p class="form-hint" style="margin-top: 10px;">
+            The Supabase Edge Function will re-check the product's current stock level before
+            submitting the alert email through Resend.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="email-alert-modal">
+            Cancel
+          </button>
+          <button type="button" id="confirm-email-alert-btn" class="btn btn-primary">
+            <i data-lucide="mail"></i>
+            <span>Send Alert Email</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL: REVOKE EMPLOYEE ACCESS CONFIRMATION
+         ============================================================ -->
+    <div id="revoke-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="revoke-modal-title">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h3 id="revoke-modal-title" class="modal-title">Revoke Access</h3>
+          <button type="button" class="btn-icon" data-close-modal="revoke-modal" aria-label="Close modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="revoke-modal-message" style="color: var(--text-secondary); font-size: 14px;">
+            Are you sure you want to revoke access for this employee?
+          </p>
+          <p class="form-hint" style="margin-top: 10px;">
+            Their role will be set back to <strong>Pending</strong>, immediately blocking access to
+            inventory data and stock operations. Their past transaction history remains intact.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="revoke-modal">
+            Cancel
+          </button>
+          <button type="button" id="confirm-revoke-btn" class="btn btn-danger">
+            Revoke Access
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
